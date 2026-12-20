@@ -1,0 +1,1030 @@
+<!DOCTYPE html>
+<html lang="ru" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Калькулятор оценок</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+          },
+          colors: {
+            darkBg: '#050507',
+            darkCard: '#111114',
+            lightBg: '#f5f5f7',
+            lightCard: '#ffffff',
+          },
+        },
+      },
+    };
+  </script>
+  <style>
+    /* Плавные переходы темы и граней */
+    body {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      transition: background-color 0.25s ease, color 0.25s ease;
+    }
+
+    /* Цветовые грани и аккуратное свечение (строго по ТЗ) */
+    .grade-edge-2 {
+      border-color: #ef4444 !important;
+      box-shadow: 0 0 14px -3px rgba(239, 68, 68, 0.35), inset 0 0 8px -4px rgba(239, 68, 68, 0.2);
+    }
+    .grade-edge-3 {
+      border-color: #eab308 !important;
+      box-shadow: 0 0 14px -3px rgba(234, 179, 8, 0.35), inset 0 0 8px -4px rgba(234, 179, 8, 0.2);
+    }
+    .grade-edge-4 {
+      border-color: #f97316 !important;
+      box-shadow: 0 0 14px -3px rgba(249, 115, 22, 0.35), inset 0 0 8px -4px rgba(249, 115, 22, 0.2);
+    }
+    .grade-edge-5 {
+      border-color: #22c55e !important;
+      box-shadow: 0 0 14px -3px rgba(34, 197, 94, 0.35), inset 0 0 8px -4px rgba(34, 197, 94, 0.2);
+    }
+    .grade-edge-none {
+      border-color: rgba(148, 163, 184, 0.25);
+    }
+
+    /* Усиление свечения при наведении на кнопки оценок */
+    .grade-btn {
+      transition: transform 0.12s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.2s ease, background-color 0.2s ease;
+    }
+    .grade-btn:active {
+      transform: scale(0.95);
+    }
+
+    /* Анимация появления чипов */
+    @keyframes popIn {
+      0% {
+        opacity: 0;
+        transform: scale(0.85) translateY(4px);
+      }
+      100% {
+        opacity: 1;
+        transform: scale(1) translateY(0);
+      }
+    }
+    .chip-anim {
+      animation: popIn 0.18s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    /* Скрытие скроллбара для горизонтального списка предметов на мобильных */
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+  </style>
+</head>
+<body class="bg-lightBg text-zinc-900 dark:bg-darkBg dark:text-zinc-100 min-h-screen antialiased selection:bg-zinc-500/30">
+
+  <!-- Главный контейнер -->
+  <div class="max-w-6xl mx-auto px-4 sm:px-6 py-4 sm:py-6 flex flex-col min-h-screen">
+
+    <!-- Шапка -->
+    <header class="flex items-center justify-between gap-4 pb-5 mb-5 border-b border-zinc-200 dark:border-zinc-800/80">
+      <div class="flex items-center gap-3">
+        <div class="w-9 h-9 rounded-xl bg-lightCard dark:bg-darkCard border-2 grade-edge-5 flex items-center justify-center font-extrabold text-lg text-[#22c55e] select-none">
+          5
+        </div>
+        <div>
+          <h1 class="text-lg sm:text-xl font-bold tracking-tight leading-tight">Калькулятор оценок</h1>
+          <p id="syncStatus" class="text-xs text-zinc-500 dark:text-zinc-400">Мгновенный расчёт • База предметов</p>
+        </div>
+      </div>
+
+      <!-- Переключатель темы -->
+      <button
+        id="themeToggleBtn"
+        type="button"
+        aria-label="Переключить тему"
+        class="flex items-center gap-2 px-3.5 py-2 rounded-xl bg-lightCard dark:bg-darkCard border border-zinc-200 dark:border-zinc-800 hover:border-zinc-400 dark:hover:border-zinc-600 transition-colors text-sm font-medium shadow-sm"
+      >
+        <!-- Иконка Солнца (для тёмной темы -> переключить на светлую) -->
+        <svg id="sunIcon" class="w-4 h-4 text-amber-400 hidden dark:block" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <circle cx="12" cy="12" r="4"></circle>
+          <path d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32l1.41 1.41M2 12h2m16 0h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"></path>
+        </svg>
+        <!-- Иконка Луны (для светлой темы -> переключить на тёмную) -->
+        <svg id="moonIcon" class="w-4 h-4 text-zinc-700 block dark:hidden" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
+        </svg>
+        <span class="hidden sm:inline" id="themeToggleText">Светлая тема</span>
+      </button>
+    </header>
+
+    <!-- Основная сетка: Предметы (слева на ПК / сверху на мобильных) + Калькулятор -->
+    <main class="grid grid-cols-1 lg:grid-cols-12 gap-6 flex-1 items-start">
+
+      <!-- Панель предметов -->
+      <aside class="lg:col-span-4 flex flex-col gap-3 w-full">
+        <div class="flex items-center justify-between px-1">
+          <h2 class="text-xs font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">Предметы</h2>
+          <span id="subjectsCountBadge" class="text-xs text-zinc-500 dark:text-zinc-400 font-medium">0</span>
+        </div>
+
+        <!-- Форма добавления нового предмета -->
+        <form id="addSubjectForm" class="flex gap-2">
+          <input
+            id="newSubjectInput"
+            type="text"
+            maxlength="40"
+            placeholder="+ Новый предмет"
+            class="flex-1 min-w-0 px-3.5 py-2.5 rounded-xl bg-lightCard dark:bg-darkCard border border-zinc-200 dark:border-zinc-800 focus:outline-none focus:border-zinc-400 dark:focus:border-zinc-500 text-sm transition-colors placeholder:text-zinc-400 dark:placeholder:text-zinc-500"
+          />
+          <button
+            type="submit"
+            class="px-4 py-2.5 rounded-xl bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900 font-semibold text-sm hover:opacity-90 active:scale-95 transition-all shrink-0"
+          >
+            Добавить
+          </button>
+        </form>
+
+        <!-- Список предметов (горизонтальный скролл на мобильных, вертикальный на ПК) -->
+        <div
+          id="subjectsList"
+          class="flex lg:flex-col gap-2.5 overflow-x-auto lg:overflow-visible pb-2 lg:pb-0 no-scrollbar"
+        >
+          <!-- Карточки предметов рендерятся через JS -->
+        </div>
+      </aside>
+
+      <!-- Рабочая область выбранного предмета -->
+      <section class="lg:col-span-8 flex flex-col gap-5 w-full">
+
+        <!-- Заголовок текущего предмета + действия -->
+        <div class="flex flex-wrap items-center justify-between gap-3 bg-lightCard dark:bg-darkCard border border-zinc-200 dark:border-zinc-800/80 rounded-2xl px-4 sm:px-5 py-3.5">
+          <div class="flex items-center gap-2.5 min-w-0">
+            <h2 id="activeSubjectTitle" class="text-lg sm:text-xl font-bold truncate">Математика</h2>
+            <button
+              id="renameSubjectBtn"
+              type="button"
+              title="Переименовать предмет"
+              class="p-1.5 rounded-lg text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors"
+            >
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path>
+                <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path>
+              </svg>
+            </button>
+          </div>
+
+          <div class="flex items-center gap-2">
+            <button
+              id="undoGradeBtn"
+              type="button"
+              class="px-3 py-1.5 rounded-xl text-xs sm:text-sm font-medium bg-zinc-100 dark:bg-zinc-800/80 text-zinc-700 dark:text-zinc-300 hover:bg-zinc-200 dark:hover:bg-zinc-700 disabled:opacity-40 disabled:pointer-events-none transition-colors"
+            >
+              Отменить последнюю
+            </button>
+            <button
+              id="clearSubjectBtn"
+              type="button"
+              class="px-3 py-1.5 rounded-xl text-xs sm:text-sm font-medium bg-zinc-100 dark:bg-zinc-800/80 text-red-500 hover:bg-red-500/10 disabled:opacity-40 disabled:pointer-events-none transition-colors"
+            >
+              Очистить
+            </button>
+          </div>
+        </div>
+
+        <!-- Карточка итогового результата -->
+        <div
+          id="resultCard"
+          class="rounded-2xl bg-lightCard dark:bg-darkCard border-2 grade-edge-none p-5 sm:p-6 transition-all duration-300"
+        >
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-5">
+            <!-- Левая часть: Итоговая целая оценка + средний балл -->
+            <div class="flex items-center gap-5">
+              <div class="flex flex-col items-center justify-center min-w-[76px] sm:min-w-[88px] py-2 px-3 rounded-2xl bg-zinc-100/80 dark:bg-zinc-900/90 border border-zinc-200/80 dark:border-zinc-800">
+                <span class="text-[10px] uppercase tracking-wider font-semibold text-zinc-500 dark:text-zinc-400">Итог</span>
+                <span id="finalGradeValue" class="text-5xl sm:text-6xl font-extrabold leading-none mt-1 text-zinc-400">—</span>
+              </div>
+
+              <div class="flex flex-col">
+                <span class="text-xs font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400">Средневзвешенный балл</span>
+                <div class="flex flex-wrap items-baseline gap-x-2.5 gap-y-1 mt-1">
+                  <span id="roundedAvgValue" class="text-3xl sm:text-4xl font-bold tracking-tight">0.00</span>
+                  <span id="exactAvgValue" class="text-sm sm:text-base font-mono text-zinc-500 dark:text-zinc-400"></span>
+                </div>
+                <!-- Подсказка до следующего порога -->
+                <p id="targetHint" class="text-xs sm:text-sm text-zinc-500 dark:text-zinc-400 mt-2">
+                  Нажми на оценку ниже, чтобы начать расчёт
+                </p>
+              </div>
+            </div>
+
+            <!-- Правая часть: Счётчики -->
+            <div class="flex sm:flex-col gap-4 sm:gap-2.5 pt-3 sm:pt-0 border-t sm:border-t-0 border-zinc-200 dark:border-zinc-800 sm:text-right shrink-0">
+              <div>
+                <div class="text-xs text-zinc-500 dark:text-zinc-400">Оценок</div>
+                <div id="totalGradesCount" class="text-lg font-bold">0</div>
+              </div>
+              <div>
+                <div class="text-xs text-zinc-500 dark:text-zinc-400">Сумма баллов</div>
+                <div id="totalWeightSum" class="text-lg font-bold">0 б.</div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Панель ввода: Выбор веса (баллов) + 4 крупные кнопки оценок -->
+        <div class="rounded-2xl bg-lightCard dark:bg-darkCard border border-zinc-200 dark:border-zinc-800/80 p-4 sm:p-5 flex flex-col gap-5">
+          <!-- Шкала веса (баллов) -->
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <span class="text-xs font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">Вес оценки (баллы)</span>
+            <div id="weightSelector" class="grid grid-cols-5 gap-2 w-full sm:w-auto">
+              <!-- Кнопки 5, 10, 15, 20, 25 рендерятся/обрабатываются через JS -->
+            </div>
+          </div>
+
+          <!-- 4 крупные кнопки оценок с цветными гранями -->
+          <div class="grid grid-cols-4 gap-3 sm:gap-4">
+            <button
+              type="button"
+              data-grade="2"
+              class="grade-btn flex flex-col items-center justify-center py-4 sm:py-5 rounded-2xl bg-lightCard dark:bg-darkCard border-2 grade-edge-2 hover:bg-red-500/5"
+            >
+              <span class="text-3xl sm:text-4xl font-extrabold text-[#ef4444]">2</span>
+              <span class="text-[11px] font-medium text-zinc-500 dark:text-zinc-400 mt-1 selected-weight-label">10 б.</span>
+            </button>
+
+            <button
+              type="button"
+              data-grade="3"
+              class="grade-btn flex flex-col items-center justify-center py-4 sm:py-5 rounded-2xl bg-lightCard dark:bg-darkCard border-2 grade-edge-3 hover:bg-yellow-500/5"
+            >
+              <span class="text-3xl sm:text-4xl font-extrabold text-[#eab308]">3</span>
+              <span class="text-[11px] font-medium text-zinc-500 dark:text-zinc-400 mt-1 selected-weight-label">10 б.</span>
+            </button>
+
+            <button
+              type="button"
+              data-grade="4"
+              class="grade-btn flex flex-col items-center justify-center py-4 sm:py-5 rounded-2xl bg-lightCard dark:bg-darkCard border-2 grade-edge-4 hover:bg-orange-500/5"
+            >
+              <span class="text-3xl sm:text-4xl font-extrabold text-[#f97316]">4</span>
+              <span class="text-[11px] font-medium text-zinc-500 dark:text-zinc-400 mt-1 selected-weight-label">10 б.</span>
+            </button>
+
+            <button
+              type="button"
+              data-grade="5"
+              class="grade-btn flex flex-col items-center justify-center py-4 sm:py-5 rounded-2xl bg-lightCard dark:bg-darkCard border-2 grade-edge-5 hover:bg-green-500/5"
+            >
+              <span class="text-3xl sm:text-4xl font-extrabold text-[#22c55e]">5</span>
+              <span class="text-[11px] font-medium text-zinc-500 dark:text-zinc-400 mt-1 selected-weight-label">10 б.</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Список выставленных оценок (чипы) -->
+        <div class="rounded-2xl bg-lightCard dark:bg-darkCard border border-zinc-200 dark:border-zinc-800/80 p-4 sm:p-5">
+          <div class="flex items-center justify-between mb-3.5">
+            <h3 class="text-xs font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">Выставленные оценки</h3>
+            <span class="text-xs text-zinc-400 dark:text-zinc-500">Нажми на оценку, чтобы удалить</span>
+          </div>
+
+          <div id="gradesList" class="flex flex-wrap gap-2.5 min-h-[52px] items-center">
+            <!-- Чипы оценок рендерятся через JS -->
+          </div>
+        </div>
+
+        <!-- Компактная легенда порогов -->
+        <div class="flex flex-wrap items-center justify-center sm:justify-between gap-3 px-2 text-xs text-zinc-500 dark:text-zinc-400">
+          <div class="flex items-center gap-4 flex-wrap justify-center">
+            <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-[#22c55e]"></span> 5: от 4.60</span>
+            <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-[#f97316]"></span> 4: 3.60 – 4.59</span>
+            <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-[#eab308]"></span> 3: 2.60 – 3.59</span>
+            <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-[#ef4444]"></span> 2: ниже 2.60</span>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Модальное окно (для подтверждения удаления / очистки и переименования) -->
+  <div id="modalOverlay" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/60 backdrop-blur-sm p-4">
+    <div class="w-full max-w-sm rounded-2xl bg-lightCard dark:bg-darkCard border border-zinc-200 dark:border-zinc-800 p-5 shadow-2xl">
+      <h3 id="modalTitle" class="text-base font-bold mb-2">Подтверждение</h3>
+      <p id="modalMessage" class="text-sm text-zinc-500 dark:text-zinc-400 mb-4"></p>
+      <input
+        id="modalInput"
+        type="text"
+        maxlength="40"
+        class="hidden w-full mb-4 px-3.5 py-2.5 rounded-xl bg-lightBg dark:bg-darkBg border border-zinc-300 dark:border-zinc-700 focus:outline-none focus:border-zinc-500 text-sm"
+      />
+      <div class="flex justify-end gap-2">
+        <button
+          id="modalCancelBtn"
+          type="button"
+          class="px-4 py-2 rounded-xl text-sm font-medium bg-zinc-100 dark:bg-zinc-800 hover:bg-zinc-200 dark:hover:bg-zinc-700 transition-colors"
+        >
+          Отмена
+        </button>
+        <button
+          id="modalConfirmBtn"
+          type="button"
+          class="px-4 py-2 rounded-xl text-sm font-semibold bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900 hover:opacity-90 transition-opacity"
+        >
+          Подтвердить
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Логика приложения и синхронизация с Firebase -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+    import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+    import { getFirestore, doc, setDoc, deleteDoc, onSnapshot, collection } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+    // Константы
+    const WEIGHT_OPTIONS = [5, 10, 15, 20, 25];
+    const DEFAULT_SUBJECTS = ['Математика', 'Русский язык', 'География', 'История'];
+    const GRADE_COLORS = {
+      2: '#ef4444',
+      3: '#eab308',
+      4: '#f97316',
+      5: '#22c55e',
+    };
+
+    // Состояние приложения
+    let state = {
+      subjects: [], // [{ id, name, grades: [{ id, value, weight }], createdAt }]
+      activeSubjectId: null,
+      selectedWeight: 10,
+      theme: 'dark',
+    };
+
+    // Firebase переменные
+    let db = null;
+    let auth = null;
+    let currentUser = null;
+    let appId = typeof __app_id !== 'undefined' ? __app_id : 'grade-calc-default';
+    let isCloudEnabled = false;
+    let initialSeedDone = false;
+
+    // DOM элементы
+    const htmlEl = document.documentElement;
+    const syncStatusEl = document.getElementById('syncStatus');
+    const themeToggleBtn = document.getElementById('themeToggleBtn');
+    const themeToggleText = document.getElementById('themeToggleText');
+    const subjectsListEl = document.getElementById('subjectsList');
+    const subjectsCountBadge = document.getElementById('subjectsCountBadge');
+    const addSubjectForm = document.getElementById('addSubjectForm');
+    const newSubjectInput = document.getElementById('newSubjectInput');
+    const activeSubjectTitle = document.getElementById('activeSubjectTitle');
+    const renameSubjectBtn = document.getElementById('renameSubjectBtn');
+    const undoGradeBtn = document.getElementById('undoGradeBtn');
+    const clearSubjectBtn = document.getElementById('clearSubjectBtn');
+    const resultCard = document.getElementById('resultCard');
+    const finalGradeValue = document.getElementById('finalGradeValue');
+    const roundedAvgValue = document.getElementById('roundedAvgValue');
+    const exactAvgValue = document.getElementById('exactAvgValue');
+    const targetHint = document.getElementById('targetHint');
+    const totalGradesCount = document.getElementById('totalGradesCount');
+    const totalWeightSum = document.getElementById('totalWeightSum');
+    const weightSelector = document.getElementById('weightSelector');
+    const gradesListEl = document.getElementById('gradesList');
+
+    // Элементы модального окна
+    const modalOverlay = document.getElementById('modalOverlay');
+    const modalTitle = document.getElementById('modalTitle');
+    const modalMessage = document.getElementById('modalMessage');
+    const modalInput = document.getElementById('modalInput');
+    const modalCancelBtn = document.getElementById('modalCancelBtn');
+    const modalConfirmBtn = document.getElementById('modalConfirmBtn');
+    let modalResolve = null;
+
+    // --- Вспомогательные функции расчёта ---
+
+    // Определение итоговой оценки по порогам (4.60 -> 5, 3.60 -> 4, 2.60 -> 3, <2.60 -> 2)
+    function getGradeFromAverage(avg) {
+      if (avg === null || Number.isNaN(avg)) return null;
+      const eps = 1e-9; // защита от погрешности float (например 4.5999999999999996)
+      if (avg + eps >= 4.60) return 5;
+      if (avg + eps >= 3.60) return 4;
+      if (avg + eps >= 2.60) return 3;
+      return 2;
+    }
+
+    // Расчёт статистики по массиву оценок
+    function calculateStats(grades) {
+      if (!grades || grades.length === 0) {
+        return { count: 0, totalWeight: 0, weightedSum: 0, avg: null, finalGrade: null };
+      }
+      let weightedSum = 0;
+      let totalWeight = 0;
+      for (const g of grades) {
+        weightedSum += g.value * g.weight;
+        totalWeight += g.weight;
+      }
+      const avg = totalWeight > 0 ? weightedSum / totalWeight : null;
+      const finalGrade = getGradeFromAverage(avg);
+      return { count: grades.length, totalWeight, weightedSum, avg, finalGrade };
+    }
+
+    // Форматирование точного значения в скобках
+    function formatExactAvg(avg) {
+      if (avg === null) return '';
+      const rounded2 = Number(avg.toFixed(2));
+      if (Math.abs(avg - rounded2) < 1e-9) {
+        return '(точно)';
+      }
+      // До 6 знаков после запятой без лишних нулей в конце
+      const exactStr = avg.toFixed(6).replace(/0+$/, '').replace(/\.$/, '');
+      return `(${exactStr})`;
+    }
+
+    // Расчёт подсказки: сколько пятёрок с текущим весом нужно до следующего порога
+    function getNextThresholdHint(stats, currentWeight) {
+      if (stats.avg === null) {
+        return 'Нажми на оценку ниже, чтобы начать расчёт';
+      }
+      const eps = 1e-9;
+      let targetAvg = null;
+      let targetGrade = null;
+
+      if (stats.avg + eps < 2.60) {
+        targetAvg = 2.60;
+        targetGrade = 3;
+      } else if (stats.avg + eps < 3.60) {
+        targetAvg = 3.60;
+        targetGrade = 4;
+      } else if (stats.avg + eps < 4.60) {
+        targetAvg = 4.60;
+        targetGrade = 5;
+      } else {
+        return 'Отличный результат! У тебя уверенная пятёрка.';
+      }
+
+      // Решаем неравенство: (weightedSum + 5 * currentWeight * n) / (totalWeight + currentWeight * n) >= targetAvg
+      // n * currentWeight * (5 - targetAvg) >= targetAvg * totalWeight - weightedSum
+      const numerator = targetAvg * stats.totalWeight - stats.weightedSum;
+      const denominator = currentWeight * (5 - targetAvg);
+      const needed = Math.max(1, Math.ceil((numerator - eps) / denominator));
+
+      const word = needed === 1 ? 'пятёрка' : (needed >= 2 && needed <= 4 ? 'пятёрки' : 'пятёрок');
+      return `До «${targetGrade}» (${targetAvg.toFixed(2)}): нужна ещё ${needed} ${word} по ${currentWeight} б.`;
+    }
+
+    function generateId() {
+      return typeof crypto !== 'undefined' && crypto.randomUUID
+        ? crypto.randomUUID()
+        : 'id_' + Date.now() + '_' + Math.random().toString(36).slice(2, 9);
+    }
+
+    // --- Модальное окно (вместо alert/confirm) ---
+
+    function openModal({ title, message = '', showInput = false, inputValue = '', confirmText = 'Подтвердить', danger = false }) {
+      return new Promise((resolve) => {
+        modalResolve = resolve;
+        modalTitle.textContent = title;
+        modalMessage.textContent = message;
+        modalMessage.classList.toggle('hidden', !message);
+
+        if (showInput) {
+          modalInput.classList.remove('hidden');
+          modalInput.value = inputValue;
+          setTimeout(() => {
+            modalInput.focus();
+            modalInput.select();
+          }, 30);
+        } else {
+          modalInput.classList.add('hidden');
+        }
+
+        modalConfirmBtn.textContent = confirmText;
+        if (danger) {
+          modalConfirmBtn.className = 'px-4 py-2 rounded-xl text-sm font-semibold bg-red-500 text-white hover:bg-red-600 transition-colors';
+        } else {
+          modalConfirmBtn.className = 'px-4 py-2 rounded-xl text-sm font-semibold bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900 hover:opacity-90 transition-opacity';
+        }
+
+        modalOverlay.classList.remove('hidden');
+        modalOverlay.classList.add('flex');
+      });
+    }
+
+    function closeModal(result) {
+      modalOverlay.classList.add('hidden');
+      modalOverlay.classList.remove('flex');
+      if (modalResolve) {
+        const res = modalResolve;
+        modalResolve = null;
+        res(result);
+      }
+    }
+
+    modalCancelBtn.addEventListener('click', () => closeModal(null));
+    modalOverlay.addEventListener('click', (e) => {
+      if (e.target === modalOverlay) closeModal(null);
+    });
+    modalConfirmBtn.addEventListener('click', () => {
+      if (!modalInput.classList.contains('hidden')) {
+        closeModal(modalInput.value.trim());
+      } else {
+        closeModal(true);
+      }
+    });
+    modalInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        closeModal(modalInput.value.trim());
+      } else if (e.key === 'Escape') {
+        closeModal(null);
+      }
+    });
+
+    // --- Тема ---
+
+    function applyTheme(theme) {
+      state.theme = theme === 'light' ? 'light' : 'dark';
+      if (state.theme === 'dark') {
+        htmlEl.classList.add('dark');
+        themeToggleText.textContent = 'Светлая тема';
+      } else {
+        htmlEl.classList.remove('dark');
+        themeToggleText.textContent = 'Тёмная тема';
+      }
+    }
+
+    async function saveThemeSetting(theme) {
+      if (!isCloudEnabled || !currentUser) return;
+      try {
+        const settingsRef = doc(db, 'artifacts', appId, 'users', currentUser.uid, 'settings', 'preferences');
+        await setDoc(settingsRef, { theme }, { merge: true });
+      } catch (err) {
+        console.error('Ошибка сохранения темы:', err);
+      }
+    }
+
+    themeToggleBtn.addEventListener('click', () => {
+      const nextTheme = state.theme === 'dark' ? 'light' : 'dark';
+      applyTheme(nextTheme);
+      saveThemeSetting(nextTheme);
+    });
+
+    // --- Работа с Firestore ---
+
+    async function saveSubjectToCloud(subject) {
+      if (!isCloudEnabled || !currentUser) return;
+      try {
+        const subjectRef = doc(db, 'artifacts', appId, 'users', currentUser.uid, 'subjects', subject.id);
+        await setDoc(subjectRef, {
+          id: subject.id,
+          name: subject.name,
+          grades: subject.grades,
+          createdAt: subject.createdAt,
+        });
+      } catch (err) {
+        console.error('Ошибка сохранения предмета:', err);
+      }
+    }
+
+    async function deleteSubjectFromCloud(subjectId) {
+      if (!isCloudEnabled || !currentUser) return;
+      try {
+        const subjectRef = doc(db, 'artifacts', appId, 'users', currentUser.uid, 'subjects', subjectId);
+        await deleteDoc(subjectRef);
+      } catch (err) {
+        console.error('Ошибка удаления предмета:', err);
+      }
+    }
+
+    function createStarterSubjects() {
+      const now = Date.now();
+      return DEFAULT_SUBJECTS.map((name, idx) => ({
+        id: generateId(),
+        name,
+        grades: [],
+        createdAt: now + idx,
+      }));
+    }
+
+    async function initFirebase() {
+      try {
+        if (typeof __firebase_config === 'undefined' || !__firebase_config) {
+          throw new Error('Firebase config not provided');
+        }
+        const firebaseConfig = JSON.parse(__firebase_config);
+        const app = initializeApp(firebaseConfig);
+        db = getFirestore(app);
+        auth = getAuth(app);
+
+        if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+          await signInWithCustomToken(auth, __initial_auth_token);
+        } else {
+          await signInAnonymously(auth);
+        }
+
+        currentUser = auth.currentUser;
+        if (!currentUser) throw new Error('Auth failed');
+
+        isCloudEnabled = true;
+        syncStatusEl.textContent = 'Синхронизация включена • Автосохранение';
+
+        // Подписка на настройки темы
+        const settingsRef = doc(db, 'artifacts', appId, 'users', currentUser.uid, 'settings', 'preferences');
+        onSnapshot(
+          settingsRef,
+          (snap) => {
+            if (snap.exists() && snap.data().theme) {
+              applyTheme(snap.data().theme);
+            }
+          },
+          (err) => console.error('Ошибка чтения настроек:', err)
+        );
+
+        // Подписка на коллекцию предметов
+        const subjectsCol = collection(db, 'artifacts', appId, 'users', currentUser.uid, 'subjects');
+        onSnapshot(
+          subjectsCol,
+          async (snapshot) => {
+            if (snapshot.empty && !initialSeedDone) {
+              initialSeedDone = true;
+              const starters = createStarterSubjects();
+              state.subjects = starters;
+              state.activeSubjectId = starters[0].id;
+              renderAll();
+              for (const subj of starters) {
+                await saveSubjectToCloud(subj);
+              }
+              return;
+            }
+            initialSeedDone = true;
+
+            const loaded = [];
+            snapshot.forEach((docSnap) => {
+              const data = docSnap.data();
+              loaded.push({
+                id: docSnap.id,
+                name: data.name || 'Без названия',
+                grades: Array.isArray(data.grades) ? data.grades : [],
+                createdAt: data.createdAt || 0,
+              });
+            });
+
+            // Сортируем в памяти по createdAt
+            loaded.sort((a, b) => a.createdAt - b.createdAt);
+            state.subjects = loaded;
+
+            if (!state.activeSubjectId || !state.subjects.some((s) => s.id === state.activeSubjectId)) {
+              state.activeSubjectId = state.subjects.length > 0 ? state.subjects[0].id : null;
+            }
+            renderAll();
+          },
+          (err) => {
+            console.error('Ошибка синхронизации предметов:', err);
+            syncStatusEl.textContent = 'Локальный режим (ошибка сети)';
+          }
+        );
+      } catch (err) {
+        // Фолбэк в память, если Firebase недоступен
+        console.warn('Работа в локальном режиме:', err.message);
+        isCloudEnabled = false;
+        syncStatusEl.textContent = 'Мгновенный расчёт • База предметов';
+        const starters = createStarterSubjects();
+        state.subjects = starters;
+        state.activeSubjectId = starters[0].id;
+        renderAll();
+      }
+    }
+
+    // --- Получение активного предмета ---
+
+    function getActiveSubject() {
+      return state.subjects.find((s) => s.id === state.activeSubjectId) || null;
+    }
+
+    // --- Рендеринг интерфейса ---
+
+    function renderWeightSelector() {
+      weightSelector.innerHTML = '';
+      for (const w of WEIGHT_OPTIONS) {
+        const isSelected = state.selectedWeight === w;
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.textContent = `${w} б.`;
+        btn.className = isSelected
+          ? 'px-3 py-2 rounded-xl text-xs sm:text-sm font-bold bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900 shadow-sm transition-all'
+          : 'px-3 py-2 rounded-xl text-xs sm:text-sm font-medium bg-zinc-100 dark:bg-zinc-900 text-zinc-600 dark:text-zinc-400 hover:bg-zinc-200 dark:hover:bg-zinc-800 transition-all';
+        btn.addEventListener('click', () => {
+          state.selectedWeight = w;
+          renderWeightSelector();
+          renderResultCard();
+        });
+        weightSelector.appendChild(btn);
+      }
+
+      // Обновляем подписи веса на 4 кнопках оценок
+      document.querySelectorAll('.selected-weight-label').forEach((el) => {
+        el.textContent = `${state.selectedWeight} б.`;
+      });
+    }
+
+    function renderSubjectsList() {
+      subjectsCountBadge.textContent = state.subjects.length;
+      subjectsListEl.innerHTML = '';
+
+      if (state.subjects.length === 0) {
+        subjectsListEl.innerHTML = `
+          <div class="text-sm text-zinc-500 dark:text-zinc-400 p-4 rounded-xl bg-lightCard dark:bg-darkCard border border-dashed border-zinc-300 dark:border-zinc-800 text-center w-full">
+            Добавь первый предмет выше
+          </div>
+        `;
+        return;
+      }
+
+      for (const subj of state.subjects) {
+        const stats = calculateStats(subj.grades);
+        const isActive = subj.id === state.activeSubjectId;
+        const edgeClass = stats.finalGrade ? `grade-edge-${stats.finalGrade}` : 'grade-edge-none';
+        const gradeColor = stats.finalGrade ? GRADE_COLORS[stats.finalGrade] : '#71717a';
+
+        const card = document.createElement('div');
+        card.className = `group relative flex items-center justify-between gap-3 px-3.5 py-3 rounded-2xl cursor-pointer transition-all shrink-0 min-w-[180px] lg:min-w-0 bg-lightCard dark:bg-darkCard border-2 ${
+          isActive
+            ? edgeClass + ' ring-1 ring-zinc-400/30 dark:ring-zinc-500/30'
+            : 'border-zinc-200 dark:border-zinc-800/90 hover:border-zinc-400 dark:hover:border-zinc-600'
+        }`;
+
+        card.innerHTML = `
+          <div class="flex items-center gap-2.5 min-w-0">
+            <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background-color: ${gradeColor}"></span>
+            <div class="min-w-0">
+              <div class="font-semibold text-sm truncate">${escapeHtml(subj.name)}</div>
+              <div class="text-[11px] text-zinc-500 dark:text-zinc-400">${subj.grades.length} ${pluralizeGrades(subj.grades.length)}</div>
+            </div>
+          </div>
+          <div class="flex items-center gap-2 shrink-0">
+            <span class="text-sm font-bold font-mono" style="color: ${stats.avg !== null ? gradeColor : ''}">
+              ${stats.avg !== null ? stats.avg.toFixed(2) : '—'}
+            </span>
+            <button
+              type="button"
+              title="Удалить предмет"
+              data-delete-id="${subj.id}"
+              class="delete-subj-btn p-1 rounded-lg text-zinc-400 hover:text-red-500 hover:bg-red-500/10 opacity-70 lg:opacity-0 group-hover:opacity-100 transition-all"
+            >
+              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path d="M18 6L6 18M6 6l12 12"></path>
+              </svg>
+            </button>
+          </div>
+        `;
+
+        card.addEventListener('click', (e) => {
+          if (e.target.closest('.delete-subj-btn')) return;
+          state.activeSubjectId = subj.id;
+          renderAll();
+        });
+
+        const delBtn = card.querySelector('.delete-subj-btn');
+        delBtn.addEventListener('click', async (e) => {
+          e.stopPropagation();
+          const confirmed = await openModal({
+            title: 'Удалить предмет?',
+            message: `Предмет «${subj.name}» и все его оценки (${subj.grades.length}) будут удалены.`,
+            confirmText: 'Удалить',
+            danger: true,
+          });
+          if (!confirmed) return;
+
+          state.subjects = state.subjects.filter((s) => s.id !== subj.id);
+          if (state.activeSubjectId === subj.id) {
+            state.activeSubjectId = state.subjects.length > 0 ? state.subjects[0].id : null;
+          }
+          renderAll();
+          await deleteSubjectFromCloud(subj.id);
+        });
+
+        subjectsListEl.appendChild(card);
+      }
+    }
+
+    function renderResultCard() {
+      const subj = getActiveSubject();
+      if (!subj) {
+        activeSubjectTitle.textContent = 'Нет выбранного предмета';
+        finalGradeValue.textContent = '—';
+        finalGradeValue.style.color = '';
+        roundedAvgValue.textContent = '0.00';
+        exactAvgValue.textContent = '';
+        targetHint.textContent = 'Создай предмет, чтобы начать расчёт';
+        totalGradesCount.textContent = '0';
+        totalWeightSum.textContent = '0 б.';
+        resultCard.className = 'rounded-2xl bg-lightCard dark:bg-darkCard border-2 grade-edge-none p-5 sm:p-6 transition-all duration-300';
+        undoGradeBtn.disabled = true;
+        clearSubjectBtn.disabled = true;
+        renameSubjectBtn.disabled = true;
+        return;
+      }
+
+      activeSubjectTitle.textContent = subj.name;
+      renameSubjectBtn.disabled = false;
+
+      const stats = calculateStats(subj.grades);
+      undoGradeBtn.disabled = stats.count === 0;
+      clearSubjectBtn.disabled = stats.count === 0;
+
+      totalGradesCount.textContent = stats.count;
+      totalWeightSum.textContent = `${stats.totalWeight} б.`;
+
+      // Сбрасываем классы граней и ставим актуальный
+      resultCard.classList.remove('grade-edge-2', 'grade-edge-3', 'grade-edge-4', 'grade-edge-5', 'grade-edge-none');
+      if (stats.finalGrade) {
+        resultCard.classList.add(`grade-edge-${stats.finalGrade}`);
+        finalGradeValue.textContent = stats.finalGrade;
+        finalGradeValue.style.color = GRADE_COLORS[stats.finalGrade];
+        roundedAvgValue.textContent = stats.avg.toFixed(2);
+        exactAvgValue.textContent = formatExactAvg(stats.avg);
+      } else {
+        resultCard.classList.add('grade-edge-none');
+        finalGradeValue.textContent = '—';
+        finalGradeValue.style.color = '';
+        roundedAvgValue.textContent = '0.00';
+        exactAvgValue.textContent = '';
+      }
+
+      targetHint.textContent = getNextThresholdHint(stats, state.selectedWeight);
+    }
+
+    function renderGradesList() {
+      const subj = getActiveSubject();
+      gradesListEl.innerHTML = '';
+
+      if (!subj || subj.grades.length === 0) {
+        gradesListEl.innerHTML = `
+          <span class="text-sm text-zinc-400 dark:text-zinc-500">Пока нет оценок. Нажми на 2, 3, 4 или 5 выше.</span>
+        `;
+        return;
+      }
+
+      subj.grades.forEach((g, index) => {
+        const chip = document.createElement('button');
+        chip.type = 'button';
+        chip.title = 'Нажми, чтобы удалить оценку';
+        chip.className = `chip-anim group inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-lightCard dark:bg-darkCard border-2 grade-edge-${g.value} hover:scale-[1.03] active:scale-95 transition-transform`;
+        chip.innerHTML = `
+          <span class="text-lg font-extrabold leading-none" style="color: ${GRADE_COLORS[g.value]}">${g.value}</span>
+          <span class="text-[11px] font-semibold px-1.5 py-0.5 rounded-md bg-zinc-100 dark:bg-zinc-800/90 text-zinc-600 dark:text-zinc-300">${g.weight} б.</span>
+          <span class="text-zinc-400 group-hover:text-red-500 text-xs font-bold leading-none ml-0.5 transition-colors">×</span>
+        `;
+        chip.addEventListener('click', () => removeGradeAt(index));
+        gradesListEl.appendChild(chip);
+      });
+    }
+
+    function renderAll() {
+      renderWeightSelector();
+      renderSubjectsList();
+      renderResultCard();
+      renderGradesList();
+    }
+
+    // --- Действия пользователя ---
+
+    async function addGrade(value) {
+      let subj = getActiveSubject();
+      if (!subj) {
+        // Если предметов нет вообще — создадим базовый
+        subj = { id: generateId(), name: 'Новый предмет', grades: [], createdAt: Date.now() };
+        state.subjects.push(subj);
+        state.activeSubjectId = subj.id;
+      }
+
+      subj.grades.push({
+        id: generateId(),
+        value: Number(value),
+        weight: state.selectedWeight,
+      });
+
+      renderSubjectsList();
+      renderResultCard();
+      renderGradesList();
+      await saveSubjectToCloud(subj);
+    }
+
+    async function removeGradeAt(index) {
+      const subj = getActiveSubject();
+      if (!subj) return;
+      subj.grades.splice(index, 1);
+      renderSubjectsList();
+      renderResultCard();
+      renderGradesList();
+      await saveSubjectToCloud(subj);
+    }
+
+    // Клик по 4 крупным кнопкам оценок
+    document.querySelectorAll('.grade-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const val = Number(btn.getAttribute('data-grade'));
+        addGrade(val);
+      });
+    });
+
+    // Отменить последнюю оценку
+    undoGradeBtn.addEventListener('click', async () => {
+      const subj = getActiveSubject();
+      if (!subj || subj.grades.length === 0) return;
+      subj.grades.pop();
+      renderSubjectsList();
+      renderResultCard();
+      renderGradesList();
+      await saveSubjectToCloud(subj);
+    });
+
+    // Очистить все оценки предмета
+    clearSubjectBtn.addEventListener('click', async () => {
+      const subj = getActiveSubject();
+      if (!subj || subj.grades.length === 0) return;
+      const confirmed = await openModal({
+        title: 'Очистить предмет?',
+        message: `Удалить все оценки (${subj.grades.length}) по предмету «${subj.name}»?`,
+        confirmText: 'Очистить',
+        danger: true,
+      });
+      if (!confirmed) return;
+
+      subj.grades = [];
+      renderSubjectsList();
+      renderResultCard();
+      renderGradesList();
+      await saveSubjectToCloud(subj);
+    });
+
+    // Переименовать предмет
+    renameSubjectBtn.addEventListener('click', async () => {
+      const subj = getActiveSubject();
+      if (!subj) return;
+      const newName = await openModal({
+        title: 'Переименовать предмет',
+        showInput: true,
+        inputValue: subj.name,
+        confirmText: 'Сохранить',
+      });
+      if (!newName || newName === subj.name) return;
+
+      subj.name = newName;
+      renderSubjectsList();
+      renderResultCard();
+      await saveSubjectToCloud(subj);
+    });
+
+    // Добавить новый предмет
+    addSubjectForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const name = newSubjectInput.value.trim();
+      if (!name) return;
+
+      const newSubj = {
+        id: generateId(),
+        name,
+        grades: [],
+        createdAt: Date.now(),
+      };
+
+      state.subjects.push(newSubj);
+      state.activeSubjectId = newSubj.id;
+      newSubjectInput.value = '';
+      renderAll();
+      await saveSubjectToCloud(newSubj);
+    });
+
+    // Утилиты
+    function escapeHtml(str) {
+      return str.replace(/[&<>"']/g, (m) => ({
+        '&': '&amp;',
+        '<': '&lt;',
+        '>': '&gt;',
+        '"': '&quot;',
+        "'": '&#39;',
+      }[m]));
+    }
+
+    function pluralizeGrades(n) {
+      const mod10 = n % 10;
+      const mod100 = n % 100;
+      if (mod10 === 1 && mod100 !== 11) return 'оценка';
+      if (mod10 >= 2 && mod10 <= 4 && (mod100 < 10 || mod100 >= 20)) return 'оценки';
+      return 'оценок';
+    }
+
+    // Старт приложения
+    applyTheme('dark');
+    initFirebase();
+  </script>
+</body>
+</html>
